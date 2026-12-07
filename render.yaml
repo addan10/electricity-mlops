@@ -1,0 +1,79 @@
+# Render Blueprint - one-click backend deploy.
+#
+# Usage:
+#   1. Push this file (already in the repo).
+#   2. On render.com > New > Blueprint, point at this repo.
+#   3. Render reads this file, provisions the service, prompts for each
+#      env var marked `sync: false` (DB url, secrets).
+#
+# Reference: https://render.com/docs/blueprint-spec
+
+services:
+  - type: web
+    name: electricity-mlops-backend
+    runtime: docker
+    repo: https://github.com/addan10/electricity-mlops
+    branch: main
+    plan: starter  # 2 GB RAM / 0.5 CPU - fits torch + model config.
+                   # Bump to "standard" if you later push real weights
+                   # via git-lfs and want /forecast to run on the cloud.
+    region: singapore          # matches your Supabase region (Supabase
+                               # project is in ap-southeast-1) so DB
+                               # round-trips stay snappy.
+    dockerContext: .
+    dockerfilePath: backend/Dockerfile
+    healthCheckPath: /api/v1/health/live
+    autoDeploy: true           # every push to main -> rolling deploy
+
+    envVars:
+      # ---- Runtime ----
+      - key: APP_ENV
+        value: production
+      - key: LOG_LEVEL
+        value: info
+      - key: PORT
+        value: "10000"         # Render default - the Dockerfile CMD uses it.
+
+      # ---- Production cookie behaviour ----
+      # Cross-origin login (Vercel -> this service) requires Secure + SameSite=None,
+      # which the backend wires automatically when COOKIE_SECURE=True.
+      - key: COOKIE_SECURE
+        value: "True"
+      - key: COOKIE_DOMAIN
+        value: ""
+
+      # ---- CORS: paste your Vercel URL(s) here, comma-separated ----
+      # Set this in the Render dashboard after your frontend deploy lands;
+      # a placeholder keeps the service up until then.
+      - key: ALLOWED_ORIGINS
+        sync: false
+
+      # ---- ML ----
+      # Model weights (*.safetensors) are gitignored, so they are absent
+      # on the first deploy. Flip to false once you push weights via
+      # git-lfs or a startup download hook.
+      - key: SKIP_MODEL_LOAD
+        value: "True"
+
+      # ---- Supabase / Postgres ----
+      # The pooler endpoint is preferred once your project finishes
+      # provisioning it; for now the direct URL works too.
+      - key: DATABASE_URL
+        sync: false
+
+      # ---- JWT secrets (generate with `python -c "import secrets; print(secrets.token_hex(32))"`) ----
+      - key: JWT_ACCESS_SECRET
+        generateValue: true
+      - key: JWT_REFRESH_SECRET
+        generateValue: true
+      - key: ACCESS_TOKEN_TTL_SECONDS
+        value: "900"
+      - key: REFRESH_TOKEN_TTL_SECONDS
+        value: "604800"
+
+      # ---- Admin seed (for the first boot; remove after first use) ----
+      # Set these in the Render dashboard, then run the seed command once.
+      - key: ADMIN_EMAIL
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false
