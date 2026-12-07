@@ -63,6 +63,12 @@ class Settings(BaseSettings):
     COOKIE_SECURE: bool = False               # True in production (HTTPS)
     COOKIE_DOMAIN: str = ""                   # "" = no Domain attr set
 
+    # On cramped hosts (Render free tier: 512 MB RAM) the TTM model
+    # weights will not fit in memory. Set SKIP_MODEL_LOAD=true to boot
+    # the backend without warming the model; /forecast then returns 503
+    # but auth, analytics, admin, and reports keep working.
+    SKIP_MODEL_LOAD: bool = False
+
     model_config = SettingsConfigDict(
         env_file=PROJECT_ROOT / ".env",
         env_file_encoding="utf-8",

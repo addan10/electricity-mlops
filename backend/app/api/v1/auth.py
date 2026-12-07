@@ -48,12 +48,22 @@ ACCESS_PATH = "/"
 REFRESH_PATH = "/api/v1/auth"
 
 
+def _samesite_value(secure: bool) -> str:
+    """Pick the SameSite attribute to match the deployment shape.
+
+    Cross-origin fetches with `credentials: include` need SameSite=None,
+    which the browser only accepts when Secure=True. For local dev over
+    HTTP we stay on Lax so the cookie still rides on same-site navigation.
+    """
+    return "none" if secure else "lax"
+
+
 def _set_auth_cookies(response: Response, tokens: AuthTokens) -> None:
     settings = get_settings()
     cookie_kwargs: dict = {
         "httponly": True,
         "secure": settings.COOKIE_SECURE,
-        "samesite": "lax",
+        "samesite": _samesite_value(settings.COOKIE_SECURE),
     }
     if settings.COOKIE_DOMAIN:
         cookie_kwargs["domain"] = settings.COOKIE_DOMAIN
@@ -76,7 +86,10 @@ def _set_auth_cookies(response: Response, tokens: AuthTokens) -> None:
 
 def _clear_auth_cookies(response: Response) -> None:
     settings = get_settings()
-    kwargs: dict = {"samesite": "lax", "secure": settings.COOKIE_SECURE}
+    kwargs: dict = {
+        "samesite": _samesite_value(settings.COOKIE_SECURE),
+        "secure": settings.COOKIE_SECURE,
+    }
     if settings.COOKIE_DOMAIN:
         kwargs["domain"] = settings.COOKIE_DOMAIN
     response.delete_cookie(ACCESS_COOKIE, path=ACCESS_PATH, **kwargs)

@@ -46,24 +46,32 @@ async def lifespan(app: FastAPI):
     # returns 503 for that region; other regions keep working.
     app.state.models = {}
     app.state.device = None
-    try:
-        models, device = load_models_by_name(unique_models)
-        app.state.models = models
-        app.state.device = device
-        # Back-compat: expose the ACTIVE_MODEL_NAME as app.state.model so
-        # any legacy code or test harness that reads it still works.
-        app.state.model = models.get(settings.ACTIVE_MODEL_NAME)
-        logger.info(
-            "models ready on device=%s: %s",
-            device,
-            sorted(models.keys()),
+    app.state.model = None
+
+    if settings.SKIP_MODEL_LOAD:
+        logger.warning(
+            "SKIP_MODEL_LOAD=true - skipping model warmup. /forecast "
+            "will return 503 for every region; auth and admin routes "
+            "are unaffected. Set SKIP_MODEL_LOAD=false to enable ML."
         )
-    except Exception as exc:  # noqa: BLE001
-        logger.error(
-            "model warmup failed entirely: %s - /forecast will return 503",
-            exc,
-        )
-        app.state.model = None
+    else:
+        try:
+            models, device = load_models_by_name(unique_models)
+            app.state.models = models
+            app.state.device = device
+            # Back-compat: expose the ACTIVE_MODEL_NAME as app.state.model so
+            # any legacy code or test harness that reads it still works.
+            app.state.model = models.get(settings.ACTIVE_MODEL_NAME)
+            logger.info(
+                "models ready on device=%s: %s",
+                device,
+                sorted(models.keys()),
+            )
+        except Exception as exc:  # noqa: BLE001
+            logger.error(
+                "model warmup failed entirely: %s - /forecast will return 503",
+                exc,
+            )
 
     # 2. PostgreSQL / Supabase (optional).
     connected = await pg_connect()
