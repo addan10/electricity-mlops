@@ -29,7 +29,10 @@ import { toast } from "@/components/ui/toast";
 import { ApiError, authResetPassword } from "@/lib/api";
 import { resetSchema, type ResetValues } from "@/lib/auth-schemas";
 
-export default function ResetPasswordPage() {
+// Inner component carries useSearchParams. Next.js 15 requires everything
+// below a useSearchParams() call to sit under a <Suspense> boundary so
+// static prerender does not try to resolve search params at build time.
+function ResetPasswordForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   // The reset link we email looks like /reset-password?token=<raw>.
@@ -152,5 +155,13 @@ export default function ResetPasswordPage() {
         </p>
       </CardContent>
     </Card>
+  );
+}
+
+export default function ResetPasswordPage() {
+  return (
+    <React.Suspense fallback={null}>
+      <ResetPasswordForm />
+    </React.Suspense>
   );
 }

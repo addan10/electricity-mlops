@@ -21,7 +21,10 @@ type State =
   | { status: "ok" }
   | { status: "error"; message: string };
 
-export default function VerifyEmailPage() {
+// Inner component carries useSearchParams. Next.js 15 requires everything
+// below a useSearchParams() call to sit under a <Suspense> boundary so
+// static prerender does not try to resolve search params at build time.
+function VerifyEmailInner() {
   const searchParams = useSearchParams();
   const token = searchParams.get("token");
   const [state, setState] = React.useState<State>({ status: "idle" });
@@ -96,5 +99,13 @@ export default function VerifyEmailPage() {
         </p>
       </CardContent>
     </Card>
+  );
+}
+
+export default function VerifyEmailPage() {
+  return (
+    <React.Suspense fallback={null}>
+      <VerifyEmailInner />
+    </React.Suspense>
   );
 }
