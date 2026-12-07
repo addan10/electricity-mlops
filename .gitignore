@@ -1,0 +1,77 @@
+# ----- Python -----
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+*.egg-info/
+*.egg
+.Python
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# ----- Virtual envs -----
+venv/
+.venv/
+env/
+
+# ----- IDE / OS -----
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# ----- Env files -----
+.env
+.env.*
+!.env.example
+
+# ----- Data (large, not for git) -----
+data/raw/
+data/processed/
+data/live/*.csv
+!data/live/.gitkeep
+data/validation/
+mlruns/
+logs/
+
+# ----- Model weights -----
+models/**/*.safetensors
+models/**/*.pt
+models/**/*.bin
+models/**/*.pth
+models/**/.cache/
+
+# ----- Build / coverage -----
+build/
+dist/
+coverage/
+htmlcov/
+*.log
+
+# ----- Node / Next.js -----
+node_modules/
+.next/
+out/
+*.tsbuildinfo
+.turbo/
+.vercel/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# ----- Tool caches -----
+.cache/
+.parcel-cache/
+
+# ----- OS cruft -----
+.AppleDouble
+.LSOverride
+
+# ----- Secrets safety net (belt + braces) -----
+*.pem
+*.key
+secrets/
+credentials.json
+.claude/settings.local.json

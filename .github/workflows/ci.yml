@@ -1,0 +1,127 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  backend:
+    name: backend (Python 3.12)
+    runs-on: ubuntu-latest
+
+    services:
+      mongo:
+        image: mongo:7
+        ports:
+          - 27017:27017
+        options: >-
+          --health-cmd "mongosh --quiet --eval 'db.adminCommand({ping:1}).ok'"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      APP_ENV: test
+      LOG_LEVEL: warning
+      HOST: 0.0.0.0
+      PORT: "8000"
+      ALLOWED_ORIGINS: http://localhost:3000
+      MONGO_URI: ""
+      MONGO_DB_NAME: electricity_forecasting_test
+      JWT_ACCESS_SECRET: "test_access_secret_long_enough_abcdefghij"
+      JWT_REFRESH_SECRET: "test_refresh_secret_long_enough_abcdefghij"
+      COOKIE_SECURE: "false"
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install backend deps (lightweight; torch skipped)
+        run: |
+          python -m pip install --upgrade pip
+          pip install \
+            "fastapi>=0.115" "uvicorn[standard]>=0.30" \
+            "pydantic>=2.6" "pydantic-settings>=2.2" python-dotenv email-validator \
+            "pandas>=2.2" "numpy>=1.26" "pyarrow>=16" pandera \
+            "motor>=3.5" "argon2-cffi>=23" "pyjwt>=2.8"
+          pip install -r backend/requirements-dev.txt
+
+      - name: Lint (ruff)
+        run: ruff check backend
+
+      - name: Pytest
+        run: pytest backend/tests -q -k "not torch and not inference"
+
+  frontend:
+    name: frontend (Node 20)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ./frontend
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+
+      - run: pnpm install --frozen-lockfile=false
+
+      - run: pnpm typecheck
+      - run: pnpm test:unit
+      - run: pnpm build
+        env:
+          NEXT_PUBLIC_API_URL: http://localhost:8000/api/v1
+          NEXT_TELEMETRY_DISABLED: "1"
+
+  codegen-drift:
+    name: codegen drift (backend/openapi.json + frontend/lib/api-types.gen.ts)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install the subset of backend deps the OpenAPI export needs
+        run: |
+          python -m pip install --upgrade pip
+          pip install \
+            "fastapi>=0.115" "pydantic>=2.6" "pydantic-settings>=2.2" \
+            python-dotenv email-validator \
+            "pandas>=2.2" "numpy>=1.26" "pyarrow>=16" pandera \
+            "motor>=3.5" "argon2-cffi>=23" "pyjwt>=2.8"
+
+      - name: Export OpenAPI schema
+        run: python -m backend.scripts.export_openapi
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Generate TS types
+        working-directory: ./frontend
+        run: npx --yes openapi-typescript ../backend/openapi.json -o lib/api-types.gen.ts
+
+      - name: Fail if the generated files drift from HEAD
+        run: |
+          git --no-pager diff --stat backend/openapi.json frontend/lib/api-types.gen.ts
+          git diff --exit-code backend/openapi.json frontend/lib/api-types.gen.ts \
+            || (echo "::error::codegen output is stale; run 'python -m backend.scripts.export_openapi && pnpm --dir frontend codegen' locally and commit the result." && exit 1)

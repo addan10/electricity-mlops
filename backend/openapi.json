@@ -1,0 +1,1677 @@
+{
+  "components": {
+    "schemas": {
+      "AuthResponse": {
+        "additionalProperties": false,
+        "description": "Response for /auth/register, /auth/login, /auth/refresh.",
+        "properties": {
+          "success": {
+            "default": true,
+            "title": "Success",
+            "type": "boolean"
+          },
+          "user": {
+            "$ref": "#/components/schemas/UserPublic"
+          }
+        },
+        "required": [
+          "user"
+        ],
+        "title": "AuthResponse",
+        "type": "object"
+      },
+      "ForecastListResponse": {
+        "additionalProperties": false,
+        "description": "Response for GET /forecasts.",
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ForecastSummary"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "success": {
+            "default": true,
+            "title": "Success",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "count",
+          "items"
+        ],
+        "title": "ForecastListResponse",
+        "type": "object"
+      },
+      "ForecastPoint": {
+        "additionalProperties": false,
+        "description": "One hourly forecast point.",
+        "properties": {
+          "predicted_demand_mw": {
+            "title": "Predicted Demand Mw",
+            "type": "number"
+          },
+          "quantiles": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ForecastQuantiles"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "timestamp_utc": {
+            "format": "date-time",
+            "title": "Timestamp Utc",
+            "type": "string"
+          }
+        },
+        "required": [
+          "timestamp_utc",
+          "predicted_demand_mw"
+        ],
+        "title": "ForecastPoint",
+        "type": "object"
+      },
+      "ForecastQuantiles": {
+        "additionalProperties": false,
+        "description": "Prediction quantiles for a single hour.",
+        "properties": {
+          "q10": {
+            "title": "Q10",
+            "type": "number"
+          },
+          "q20": {
+            "title": "Q20",
+            "type": "number"
+          },
+          "q30": {
+            "title": "Q30",
+            "type": "number"
+          },
+          "q40": {
+            "title": "Q40",
+            "type": "number"
+          },
+          "q50": {
+            "title": "Q50",
+            "type": "number"
+          },
+          "q60": {
+            "title": "Q60",
+            "type": "number"
+          },
+          "q70": {
+            "title": "Q70",
+            "type": "number"
+          },
+          "q80": {
+            "title": "Q80",
+            "type": "number"
+          },
+          "q90": {
+            "title": "Q90",
+            "type": "number"
+          }
+        },
+        "required": [
+          "q10",
+          "q20",
+          "q30",
+          "q40",
+          "q50",
+          "q60",
+          "q70",
+          "q80",
+          "q90"
+        ],
+        "title": "ForecastQuantiles",
+        "type": "object"
+      },
+      "ForecastResponse": {
+        "additionalProperties": false,
+        "description": "Response for GET /forecast.",
+        "properties": {
+          "forecast": {
+            "items": {
+              "$ref": "#/components/schemas/ForecastPoint"
+            },
+            "title": "Forecast",
+            "type": "array"
+          },
+          "forecast_count": {
+            "title": "Forecast Count",
+            "type": "integer"
+          },
+          "forecast_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Mongo id of the saved forecast run (null when Mongo is off).",
+            "title": "Forecast Id"
+          },
+          "horizon_hours": {
+            "title": "Horizon Hours",
+            "type": "integer"
+          },
+          "model_version": {
+            "title": "Model Version",
+            "type": "string"
+          },
+          "region": {
+            "title": "Region",
+            "type": "string"
+          },
+          "success": {
+            "default": true,
+            "title": "Success",
+            "type": "boolean"
+          },
+          "weather_source": {
+            "description": "Where future weather came from. Today: \"historical_climatology\".",
+            "title": "Weather Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "region",
+          "horizon_hours",
+          "forecast_count",
+          "model_version",
+          "weather_source",
+          "forecast"
+        ],
+        "title": "ForecastResponse",
+        "type": "object"
+      },
+      "ForecastSummary": {
+        "additionalProperties": false,
+        "description": "One row in the forecast history list.",
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "first_timestamp_utc": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "First Timestamp Utc"
+          },
+          "horizon_hours": {
+            "title": "Horizon Hours",
+            "type": "integer"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "model_version": {
+            "title": "Model Version",
+            "type": "string"
+          },
+          "region": {
+            "title": "Region",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "region",
+          "horizon_hours",
+          "model_version",
+          "created_at"
+        ],
+        "title": "ForecastSummary",
+        "type": "object"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "title": "Detail",
+            "type": "array"
+          }
+        },
+        "title": "HTTPValidationError",
+        "type": "object"
+      },
+      "HistoryIngestionRequest": {
+        "additionalProperties": false,
+        "description": "Batch of observations to ingest.",
+        "properties": {
+          "records": {
+            "items": {
+              "$ref": "#/components/schemas/HourlyObservation"
+            },
+            "maxItems": 1000,
+            "minItems": 1,
+            "title": "Records",
+            "type": "array"
+          }
+        },
+        "required": [
+          "records"
+        ],
+        "title": "HistoryIngestionRequest",
+        "type": "object"
+      },
+      "HistoryIngestionResponse": {
+        "additionalProperties": false,
+        "description": "Response for POST /history.",
+        "properties": {
+          "inserted_count": {
+            "title": "Inserted Count",
+            "type": "integer"
+          },
+          "latest_timestamp_utc": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latest Timestamp Utc"
+          },
+          "success": {
+            "default": true,
+            "title": "Success",
+            "type": "boolean"
+          },
+          "total_records": {
+            "title": "Total Records",
+            "type": "integer"
+          },
+          "updated_count": {
+            "title": "Updated Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "inserted_count",
+          "updated_count",
+          "total_records",
+          "latest_timestamp_utc"
+        ],
+        "title": "HistoryIngestionResponse",
+        "type": "object"
+      },
+      "HistoryPoint": {
+        "additionalProperties": false,
+        "description": "One hourly historical observation. Weather fields are optional\nbecause 'day' resolution may drop rows that don't have a full set.",
+        "properties": {
+          "demand_mw": {
+            "title": "Demand Mw",
+            "type": "number"
+          },
+          "prectotcorr": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Prectotcorr"
+          },
+          "qv2m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Qv2M"
+          },
+          "rh2m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rh2M"
+          },
+          "t2m": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "T2M"
+          },
+          "t2mdew": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "T2Mdew"
+          },
+          "t2mwet": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "T2Mwet"
+          },
+          "timestamp_utc": {
+            "format": "date-time",
+            "title": "Timestamp Utc",
+            "type": "string"
+          }
+        },
+        "required": [
+          "timestamp_utc",
+          "demand_mw"
+        ],
+        "title": "HistoryPoint",
+        "type": "object"
+      },
+      "HistoryReadinessResponse": {
+        "additionalProperties": false,
+        "description": "Response for GET /history/readiness.",
+        "properties": {
+          "available_observations": {
+            "title": "Available Observations",
+            "type": "integer"
+          },
+          "forecast_ready": {
+            "title": "Forecast Ready",
+            "type": "boolean"
+          },
+          "latest_timestamp_utc": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Latest Timestamp Utc"
+          },
+          "missing_observations": {
+            "title": "Missing Observations",
+            "type": "integer"
+          },
+          "required_observations": {
+            "title": "Required Observations",
+            "type": "integer"
+          },
+          "success": {
+            "default": true,
+            "title": "Success",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "forecast_ready",
+          "required_observations",
+          "available_observations",
+          "missing_observations",
+          "latest_timestamp_utc"
+        ],
+        "title": "HistoryReadinessResponse",
+        "type": "object"
+      },
+      "HistoryResponse": {
+        "additionalProperties": false,
+        "description": "Response for GET /regions/{id}/history.",
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "end_utc": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End Utc"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/HistoryPoint"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "region": {
+            "title": "Region",
+            "type": "string"
+          },
+          "resolution": {
+            "title": "Resolution",
+            "type": "string"
+          },
+          "start_utc": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start Utc"
+          },
+          "success": {
+            "default": true,
+            "title": "Success",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "region",
+          "resolution",
+          "count",
+          "start_utc",
+          "end_utc",
+          "items"
+        ],
+        "title": "HistoryResponse",
+        "type": "object"
+      },
+      "HourlyObservation": {
+        "additionalProperties": false,
+        "description": "One hourly demand + weather observation uploaded by a client.",
+        "properties": {
+          "demand_mw": {
+            "exclusiveMinimum": 0.0,
+            "title": "Demand Mw",
+            "type": "number"
+          },
+          "prectotcorr": {
+            "minimum": 0.0,
+            "title": "Prectotcorr",
+            "type": "number"
+          },
+          "qv2m": {
+            "title": "Qv2M",
+            "type": "number"
+          },
+          "rh2m": {
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Rh2M",
+            "type": "number"
+          },
+          "t2m": {
+            "title": "T2M",
+            "type": "number"
+          },
+          "t2mdew": {
+            "title": "T2Mdew",
+            "type": "number"
+          },
+          "t2mwet": {
+            "title": "T2Mwet",
+            "type": "number"
+          },
+          "timestamp_utc": {
+            "format": "date-time",
+            "title": "Timestamp Utc",
+            "type": "string"
+          }
+        },
+        "required": [
+          "timestamp_utc",
+          "demand_mw",
+          "t2m",
+          "t2mdew",
+          "t2mwet",
+          "qv2m",
+          "rh2m",
+          "prectotcorr"
+        ],
+        "title": "HourlyObservation",
+        "type": "object"
+      },
+      "LoginRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "email": {
+            "format": "email",
+            "title": "Email",
+            "type": "string"
+          },
+          "password": {
+            "maxLength": 256,
+            "minLength": 1,
+            "title": "Password",
+            "type": "string"
+          }
+        },
+        "required": [
+          "email",
+          "password"
+        ],
+        "title": "LoginRequest",
+        "type": "object"
+      },
+      "Region": {
+        "additionalProperties": false,
+        "description": "One region's metadata + availability flags.",
+        "properties": {
+          "has_data": {
+            "title": "Has Data",
+            "type": "boolean"
+          },
+          "has_model": {
+            "title": "Has Model",
+            "type": "boolean"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "model_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Version"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "timezone": {
+            "title": "Timezone",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "timezone",
+          "has_data",
+          "has_model"
+        ],
+        "title": "Region",
+        "type": "object"
+      },
+      "RegionListResponse": {
+        "additionalProperties": false,
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Region"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "success": {
+            "default": true,
+            "title": "Success",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "count",
+          "items"
+        ],
+        "title": "RegionListResponse",
+        "type": "object"
+      },
+      "RegisterRequest": {
+        "additionalProperties": false,
+        "description": "Create a new user account.\n\nPassword rules:\n  - at least 10 characters\n  - at least one letter AND at least one digit",
+        "properties": {
+          "email": {
+            "format": "email",
+            "title": "Email",
+            "type": "string"
+          },
+          "password": {
+            "maxLength": 128,
+            "minLength": 10,
+            "title": "Password",
+            "type": "string"
+          }
+        },
+        "required": [
+          "email",
+          "password"
+        ],
+        "title": "RegisterRequest",
+        "type": "object"
+      },
+      "SystemInfoResponse": {
+        "additionalProperties": false,
+        "description": "GET /admin/system response (expanded /health/ready).",
+        "properties": {
+          "active_model": {
+            "title": "Active Model",
+            "type": "string"
+          },
+          "active_region": {
+            "title": "Active Region",
+            "type": "string"
+          },
+          "data_reachable": {
+            "title": "Data Reachable",
+            "type": "boolean"
+          },
+          "environment": {
+            "title": "Environment",
+            "type": "string"
+          },
+          "jwt_enabled": {
+            "title": "Jwt Enabled",
+            "type": "boolean"
+          },
+          "model_loaded": {
+            "title": "Model Loaded",
+            "type": "boolean"
+          },
+          "mongo_configured": {
+            "title": "Mongo Configured",
+            "type": "boolean"
+          },
+          "mongo_connected": {
+            "title": "Mongo Connected",
+            "type": "boolean"
+          },
+          "success": {
+            "default": true,
+            "title": "Success",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "environment",
+          "active_region",
+          "active_model",
+          "model_loaded",
+          "mongo_configured",
+          "mongo_connected",
+          "data_reachable",
+          "jwt_enabled"
+        ],
+        "title": "SystemInfoResponse",
+        "type": "object"
+      },
+      "UserListResponse": {
+        "additionalProperties": false,
+        "description": "GET /admin/users response.",
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/UserPublic"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "success": {
+            "default": true,
+            "title": "Success",
+            "type": "boolean"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "count",
+          "total",
+          "items"
+        ],
+        "title": "UserListResponse",
+        "type": "object"
+      },
+      "UserPublic": {
+        "additionalProperties": false,
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "email": {
+            "format": "email",
+            "title": "Email",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "role": {
+            "title": "Role",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "email",
+          "role",
+          "status",
+          "created_at"
+        ],
+        "title": "UserPublic",
+        "type": "object"
+      },
+      "UserRoleUpdate": {
+        "additionalProperties": false,
+        "description": "PATCH /admin/users/{id}/role body.",
+        "properties": {
+          "role": {
+            "enum": [
+              "user",
+              "admin"
+            ],
+            "title": "Role",
+            "type": "string"
+          }
+        },
+        "required": [
+          "role"
+        ],
+        "title": "UserRoleUpdate",
+        "type": "object"
+      },
+      "UserStatusUpdate": {
+        "additionalProperties": false,
+        "description": "PATCH /admin/users/{id}/status body.",
+        "properties": {
+          "status": {
+            "enum": [
+              "active",
+              "inactive"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "title": "UserStatusUpdate",
+        "type": "object"
+      },
+      "ValidationError": {
+        "properties": {
+          "ctx": {
+            "title": "Context",
+            "type": "object"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "title": "Location",
+            "type": "array"
+          },
+          "msg": {
+            "title": "Message",
+            "type": "string"
+          },
+          "type": {
+            "title": "Error Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError",
+        "type": "object"
+      }
+    }
+  },
+  "info": {
+    "description": "Hourly electricity demand forecasting for US EIA cities using a fine-tuned IBM Granite TinyTimeMixer (TTM R3) model. Active region: Columbus (fine-tuned). Future weather is sourced from historical climatology; the `weather_source` field in every forecast response names it explicitly.",
+    "title": "Electricity Demand Forecasting API",
+    "version": "1.0.0"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/": {
+      "get": {
+        "description": "Minimal landing payload.",
+        "operationId": "root__get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Root  Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Root"
+      }
+    },
+    "/api/v1/admin/system": {
+      "get": {
+        "description": "Expanded readiness: environment, active model, Mongo + JWT state.",
+        "operationId": "admin_system_api_v1_admin_system_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SystemInfoResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Admin System",
+        "tags": [
+          "Admin"
+        ]
+      }
+    },
+    "/api/v1/admin/users": {
+      "get": {
+        "description": "List users newest-first.",
+        "operationId": "admin_list_users_api_v1_admin_users_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 100,
+              "maximum": 500,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserListResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Admin List Users",
+        "tags": [
+          "Admin"
+        ]
+      }
+    },
+    "/api/v1/admin/users/{user_id}/role": {
+      "patch": {
+        "description": "Promote to admin or demote to user. Admins cannot demote themselves.",
+        "operationId": "admin_set_role_api_v1_admin_users__user_id__role_patch",
+        "parameters": [
+          {
+            "description": "User id (Mongo _id as hex).",
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "description": "User id (Mongo _id as hex).",
+              "title": "User Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UserRoleUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserPublic"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Admin Set Role",
+        "tags": [
+          "Admin"
+        ]
+      }
+    },
+    "/api/v1/admin/users/{user_id}/status": {
+      "patch": {
+        "description": "Activate or deactivate a user. Admins cannot deactivate themselves.",
+        "operationId": "admin_set_status_api_v1_admin_users__user_id__status_patch",
+        "parameters": [
+          {
+            "description": "User id (Mongo _id as hex).",
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "description": "User id (Mongo _id as hex).",
+              "title": "User Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UserStatusUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserPublic"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Admin Set Status",
+        "tags": [
+          "Admin"
+        ]
+      }
+    },
+    "/api/v1/auth/login": {
+      "post": {
+        "description": "Verify credentials and set auth cookies.\n\nRate limit: 5 attempts per IP per minute.",
+        "operationId": "post_login_api_v1_auth_login_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Post Login",
+        "tags": [
+          "Auth"
+        ]
+      }
+    },
+    "/api/v1/auth/logout": {
+      "post": {
+        "description": "Revoke the refresh session (best-effort) and clear cookies.",
+        "operationId": "post_logout_api_v1_auth_logout_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Post Logout Api V1 Auth Logout Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Post Logout",
+        "tags": [
+          "Auth"
+        ]
+      }
+    },
+    "/api/v1/auth/me": {
+      "get": {
+        "description": "Return the currently logged-in user.",
+        "operationId": "get_me_api_v1_auth_me_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserPublic"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Me",
+        "tags": [
+          "Auth"
+        ]
+      }
+    },
+    "/api/v1/auth/refresh": {
+      "post": {
+        "description": "Swap a valid refresh cookie for a fresh access + refresh pair.",
+        "operationId": "post_refresh_api_v1_auth_refresh_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Post Refresh",
+        "tags": [
+          "Auth"
+        ]
+      }
+    },
+    "/api/v1/auth/register": {
+      "post": {
+        "description": "Create a new user account (role is always 'user').",
+        "operationId": "post_register_api_v1_auth_register_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegisterRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Post Register",
+        "tags": [
+          "Auth"
+        ]
+      }
+    },
+    "/api/v1/forecast": {
+      "get": {
+        "description": "Return hourly electricity demand predictions for the chosen region.",
+        "operationId": "get_forecast_api_v1_forecast_get",
+        "parameters": [
+          {
+            "description": "Region id (defaults to ACTIVE_REGION). Unknown region -> 404; known region without a model -> 503 'region_not_ready'.",
+            "in": "query",
+            "name": "region",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Region id (defaults to ACTIVE_REGION). Unknown region -> 404; known region without a model -> 503 'region_not_ready'.",
+              "title": "Region"
+            }
+          },
+          {
+            "description": "Forecast horizon in hours (fixed at 30 for this checkpoint).",
+            "in": "query",
+            "name": "horizon",
+            "required": false,
+            "schema": {
+              "default": 30,
+              "description": "Forecast horizon in hours (fixed at 30 for this checkpoint).",
+              "maximum": 30,
+              "minimum": 30,
+              "title": "Horizon",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ForecastResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Forecast",
+        "tags": [
+          "Forecast"
+        ]
+      }
+    },
+    "/api/v1/forecasts": {
+      "get": {
+        "description": "List past forecasts. Users see their own; admins see all.",
+        "operationId": "get_forecast_history_api_v1_forecasts_get",
+        "parameters": [
+          {
+            "description": "Filter by region id (defaults to all).",
+            "in": "query",
+            "name": "region",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Filter by region id (defaults to all).",
+              "title": "Region"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ForecastListResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Forecast History",
+        "tags": [
+          "Forecast"
+        ]
+      }
+    },
+    "/api/v1/health/live": {
+      "get": {
+        "description": "Liveness probe: is the process running?",
+        "operationId": "live_api_v1_health_live_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Live",
+        "tags": [
+          "Health"
+        ]
+      }
+    },
+    "/api/v1/health/ready": {
+      "get": {
+        "description": "Readiness probe: model loaded + dataset reachable + Mongo (if configured).",
+        "operationId": "ready_api_v1_health_ready_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Ready",
+        "tags": [
+          "Health"
+        ]
+      }
+    },
+    "/api/v1/history": {
+      "post": {
+        "description": "Insert new hourly observations or update existing timestamps.\n\nAdmin-only: ingesting raw data feeds the model, so writes are gated.\nWrites to Mongo when connected, otherwise appends to the live CSV.",
+        "operationId": "ingest_history_api_v1_history_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HistoryIngestionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HistoryIngestionResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Ingest History",
+        "tags": [
+          "History"
+        ]
+      }
+    },
+    "/api/v1/history/readiness": {
+      "get": {
+        "description": "Return the current historical data readiness status.\n\nPublic: the frontend uses this to show a readiness tile before login.",
+        "operationId": "readiness_api_v1_history_readiness_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HistoryReadinessResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Readiness",
+        "tags": [
+          "History"
+        ]
+      }
+    },
+    "/api/v1/regions": {
+      "get": {
+        "description": "List every region the backend knows about with availability flags.",
+        "operationId": "regions_api_v1_regions_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RegionListResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Regions",
+        "tags": [
+          "Regions"
+        ]
+      }
+    },
+    "/api/v1/regions/{region_id}": {
+      "get": {
+        "description": "Return metadata + availability for one region.",
+        "operationId": "one_region_api_v1_regions__region_id__get",
+        "parameters": [
+          {
+            "description": "Region id, e.g. 'columbus'.",
+            "in": "path",
+            "name": "region_id",
+            "required": true,
+            "schema": {
+              "description": "Region id, e.g. 'columbus'.",
+              "title": "Region Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Region"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "One Region",
+        "tags": [
+          "Regions"
+        ]
+      }
+    },
+    "/api/v1/regions/{region_id}/history": {
+      "get": {
+        "description": "Return historical observations for a region. Public.",
+        "operationId": "region_history_api_v1_regions__region_id__history_get",
+        "parameters": [
+          {
+            "description": "Region id.",
+            "in": "path",
+            "name": "region_id",
+            "required": true,
+            "schema": {
+              "description": "Region id.",
+              "title": "Region Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "ISO start timestamp (UTC).",
+            "in": "query",
+            "name": "start",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "ISO start timestamp (UTC).",
+              "title": "Start"
+            }
+          },
+          {
+            "description": "ISO end timestamp (UTC).",
+            "in": "query",
+            "name": "end",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date-time",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "ISO end timestamp (UTC).",
+              "title": "End"
+            }
+          },
+          {
+            "description": "'hour' or 'day'.",
+            "in": "query",
+            "name": "resolution",
+            "required": false,
+            "schema": {
+              "default": "hour",
+              "description": "'hour' or 'day'.",
+              "pattern": "^(hour|day)$",
+              "title": "Resolution",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 1000,
+              "maximum": 10000,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HistoryResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Region History",
+        "tags": [
+          "Regions"
+        ]
+      }
+    }
+  }
+}

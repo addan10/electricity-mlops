@@ -1,0 +1,40 @@
+# Backend runtime dependencies.
+#
+# Target: Python 3.12 (tested) / 3.11 (expected OK).
+# After the first successful install, freeze exact versions into
+# requirements.lock with:  pip freeze > backend/requirements.lock
+
+# Web framework
+fastapi>=0.115
+uvicorn[standard]>=0.30
+
+# Validation / config
+pydantic>=2.6
+pydantic-settings>=2.2
+python-dotenv>=1.0
+email-validator>=2
+
+# Data stack
+pandas>=2.2
+numpy>=1.26
+pyarrow>=16
+
+# ML stack
+# torch defaults to the CPU wheel on Windows; on Linux Docker we pin the CPU index in Dockerfile.
+torch>=2.3
+transformers>=4.44
+
+# IBM Granite TinyTimeMixer (ships the tsfm_public package).
+# If the PyPI name has changed, install from the repo instead:
+#   pip install git+https://github.com/ibm-granite/granite-tsfm.git
+granite-tsfm>=0.2
+
+# PostgreSQL / Supabase. Backend runs fine without it when DATABASE_URL is empty.
+asyncpg>=0.29
+
+# Auth
+argon2-cffi>=23
+pyjwt>=2.8
+
+# Data validation (used by the ingestion path)
+pandera>=0.19

@@ -1,0 +1,34 @@
+# Next.js
+.next/
+out/
+dist/
+build/
+
+# Deps
+node_modules/
+.pnp/
+.pnp.js
+.yarn/*
+!.yarn/releases
+
+# Testing
+coverage/
+playwright-report/
+test-results/
+.vitest/
+
+# Env
+.env
+.env.local
+.env.*.local
+
+# OS / editor
+.DS_Store
+Thumbs.db
+*.log
+.vscode/
+.idea/
+
+# Turbo / cache
+.turbo/
+.vercel

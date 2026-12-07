@@ -1,0 +1,57 @@
+# Local full-stack: Mongo + FastAPI backend + Next.js frontend.
+# Usage:
+#   cp backend/.env.example .env   # fill JWT secrets etc.
+#   docker compose up --build
+#
+# Then open:
+#   http://localhost:3000       (web)
+#   http://localhost:8000/docs  (backend Swagger)
+services:
+  mongo:
+    image: mongo:7
+    restart: unless-stopped
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo-data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 15s
+
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      APP_ENV: development
+      LOG_LEVEL: info
+      HOST: 0.0.0.0
+      PORT: "8000"
+      ALLOWED_ORIGINS: http://localhost:3000
+      MONGO_URI: mongodb://mongo:27017
+      MONGO_DB_NAME: electricity_forecasting
+    depends_on:
+      mongo:
+        condition: service_healthy
+    ports:
+      - "8000:8000"
+
+  web:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    environment:
+      NEXT_PUBLIC_API_URL: http://localhost:8000/api/v1
+    depends_on:
+      - backend
+    ports:
+      - "3000:3000"
+
+volumes:
+  mongo-data:
