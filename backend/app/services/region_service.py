@@ -86,6 +86,40 @@ def _load_cleaned(path: Path) -> pd.DataFrame:
     return data
 
 
+def _rows_to_cleaned_df(rows: list[dict]) -> pd.DataFrame:
+    """Convert observation-table rows into the pandas DataFrame shape the
+    rest of this service expects (CSV column names).
+
+    Keeps the output identical whether the rows came from Postgres or from
+    the on-disk CSV, so the resample/tail/schema code below works unchanged.
+    """
+    mapped = []
+    for r in rows:
+        mapped.append({
+            TIMESTAMP_COLUMN: r["timestamp_utc"],
+            "Demand (MW)": r.get("demand_mw"),
+            "T2M": r.get("t2m"),
+            "T2MDEW": r.get("t2mdew"),
+            "T2MWET": r.get("t2mwet"),
+            "QV2M": r.get("qv2m"),
+            "RH2M": r.get("rh2m"),
+            "PRECTOTCORR": r.get("prectotcorr"),
+        })
+    df = pd.DataFrame(mapped)
+    if df.empty:
+        return df
+    df[TIMESTAMP_COLUMN] = pd.to_datetime(df[TIMESTAMP_COLUMN], utc=True)
+    df = df.sort_values(TIMESTAMP_COLUMN).reset_index(drop=True)
+    return df
+
+
+def _db_region_key(region_id: str) -> str:
+    """Map URL-safe region ids (`los_alamos`) to the key used in the
+    observations table (`los alamos` with a space). The ingest script
+    stores a lowercased filename stem; multi-word regions have spaces."""
+    return region_id.lower().replace("_", " ")
+
+
 async def get_region_history(
     region_id: str,
     *,
@@ -96,6 +130,11 @@ async def get_region_history(
 ) -> HistoryResponse:
     """Return historical observations for a region.
 
+    Data source:
+      1. If Postgres is connected AND has rows for this region, use that
+         (this is what runs on Render / in cloud deployments).
+      2. Otherwise fall back to the cleaned CSV on disk.
+
     resolution="hour": raw hourly rows (no resampling).
     resolution="day":  day-mean resampling over the full dataset.
     The tail(limit) is applied last to keep responses small; pass start+end
@@ -105,17 +144,43 @@ async def get_region_history(
     if cfg is None:
         raise RegionNotFoundError(f"Unknown region: {region_id}")
 
-    path = regions_registry.cleaned_csv_path(cfg)
-    if path is None or not path.exists():
-        raise DatasetNotFoundError(
-            f"No cleaned dataset for region '{region_id}'.",
-            details={"region": region_id},
-        )
-
     if resolution not in ("hour", "day"):
         raise ValidationError(f"Unsupported resolution: {resolution}")
 
-    df = await asyncio.to_thread(_load_cleaned, path)
+    df: pd.DataFrame | None = None
+
+    # ---- Data source 1: Postgres (preferred when available) ----
+    from backend.app.db.postgres import get_db, is_connected
+    from backend.app.db.repositories import observations as observations_repo
+
+    if is_connected():
+        try:
+            db = get_db()
+            rows = await observations_repo.list_by_region(
+                db,
+                _db_region_key(region_id),
+                start=start,
+                end=end,
+                # Pull enough rows to support both resolutions cleanly: for
+                # day-level we still need the hourly rows to resample.
+                limit=None,
+            )
+            if rows:
+                df = _rows_to_cleaned_df(rows)
+        except Exception:
+            # Defensive: if the DB round-trip fails we still try CSV below
+            # instead of 503-ing the client.
+            df = None
+
+    # ---- Data source 2: CSV fallback ----
+    if df is None or df.empty:
+        path = regions_registry.cleaned_csv_path(cfg)
+        if path is None or not path.exists():
+            raise DatasetNotFoundError(
+                f"No cleaned dataset for region '{region_id}'.",
+                details={"region": region_id},
+            )
+        df = await asyncio.to_thread(_load_cleaned, path)
 
     if start is not None:
         df = df[df[TIMESTAMP_COLUMN] >= start]
