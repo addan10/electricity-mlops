@@ -81,3 +81,8 @@ pnpm-debug.log*
 secrets/
 credentials.json
 .claude/settings.local.json
+# Local scratch from smoke tests (cookie jars, server logs)
+ck.txt
+*.log
+be.log
+fe.log
