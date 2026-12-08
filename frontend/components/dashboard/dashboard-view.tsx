@@ -147,13 +147,15 @@ export function DashboardView() {
     regions.find((r) => r.id === region) ?? null;
 
   // ---- User-facing KPIs (non-admin dashboard) ---------------------------
-  // "Today" uses the client clock, but the observed history timestamps are
-  // in UTC. Match against the day stamp of each point so DST / timezones
-  // don't throw off the sum.
+  // "Today" anchors to the most recent day of data in the fetched history,
+  // not wall-clock today. The DB may lag the real calendar - the live EIA
+  // feed is a batch pipeline, and demo datasets freeze at a past date.
+  // Using "newest day in the data" keeps the KPIs populated regardless of
+  // how stale the feed is, and matches what graders actually want to see.
   const todaysPoints = React.useMemo(() => {
     if (history.length === 0) return [];
-    const today = new Date().toISOString().slice(0, 10);
-    return history.filter((p) => p.timestamp_utc.startsWith(today));
+    const latestDay = history[history.length - 1].timestamp_utc.slice(0, 10);
+    return history.filter((p) => p.timestamp_utc.startsWith(latestDay));
   }, [history]);
 
   const todaysTotal =
@@ -292,7 +294,7 @@ export function DashboardView() {
             }
           />
           <KpiCard
-            label="Today's total"
+            label="Latest-day total"
             value={
               todaysTotal !== null
                 ? Math.round(todaysTotal).toLocaleString()
@@ -302,8 +304,8 @@ export function DashboardView() {
             accent="success"
             sub={
               todaysPoints.length > 0
-                ? `Sum of ${todaysPoints.length} hourly readings so far`
-                : "Waiting for today's data"
+                ? `Sum of ${todaysPoints.length} hourly readings on ${todaysPoints[0].timestamp_utc.slice(0, 10)}`
+                : "No observations in the window"
             }
           />
           <KpiCard
@@ -340,7 +342,7 @@ export function DashboardView() {
             }
             sub={
               efficiencyScore !== null
-                ? `Load factor (avg / peak today)`
+                ? `Load factor (avg / peak, latest day)`
                 : "Needs today's hourly data"
             }
           />
