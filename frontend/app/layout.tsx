@@ -5,7 +5,7 @@ import { AuthProvider } from "@/components/auth/auth-provider";
 import { Toaster } from "@/components/ui/toast";
 
 export const metadata: Metadata = {
-  title: "Electricity Demand Forecasting",
+  title: "Neural Grid Solutions",
   description:
     "Hourly electricity demand forecasting powered by the IBM Granite " +
     "TinyTimeMixer model.",

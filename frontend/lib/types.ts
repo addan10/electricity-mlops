@@ -71,6 +71,10 @@ export interface ForecastSummary {
   model_version: string;
   created_at: string;
   first_timestamp_utc: string | null;
+  // Populated for admins so Reports can attribute each run to a
+  // customer. Null for a normal user, whose list is already their own.
+  user_id?: string | null;
+  user_email?: string | null;
 }
 
 export interface ForecastListResponse {

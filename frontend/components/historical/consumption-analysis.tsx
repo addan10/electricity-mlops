@@ -187,7 +187,7 @@ export function ConsumptionAnalysis() {
   }
 
   const stats = computeStats(actual, prevPeriod, currentDef);
-  const dailySeries = buildDailyChartSeries(actual, forecast);
+  const dailySeries = buildDailyChartSeries(daily, forecast);
   const todBuckets = computeTimeOfDay(actual);
   const monthly = computeMonthlyBars(daily);
   const yoy = computeYearOverYear(daily);
@@ -292,13 +292,16 @@ export function ConsumptionAnalysis() {
         <CardHeader>
           <CardTitle>Daily Consumption Pattern</CardTitle>
           <CardDescription>
-            Actual demand against the most recent published forecast.
+            Mean demand per day over the last {DAILY_TREND_DAYS} days, with
+            the most recent published forecast extending past the final
+            observation. This window is fixed so the trend stays readable
+            regardless of the period picked above.
           </CardDescription>
         </CardHeader>
         <CardContent>
           {dailySeries.length < 2 ? (
             <p className="py-12 text-center text-sm text-[color:var(--color-neutral-500)]">
-              Pick a longer window (Week or Month) to see daily trends.
+              Not enough daily history yet for a trend line.
             </p>
           ) : (
             <div className="h-72">
@@ -658,29 +661,44 @@ function computeStats(
   return { avgMw, peakMw, estCostUsd, deltaPct };
 }
 
+const DAILY_TREND_DAYS = 30;
+
 function buildDailyChartSeries(
-  actual: HistoryResponse | null,
+  daily: HistoryResponse | null,
   forecast: ForecastResponse | null,
+  windowDays: number = DAILY_TREND_DAYS,
 ): Array<{ day: string; actual: number | null; predicted: number | null }> {
   type Agg = { actualSum: number; actualN: number; predSum: number; predN: number };
+  const blank = (): Agg => ({ actualSum: 0, actualN: 0, predSum: 0, predN: 0 });
   const byDay = new Map<string, Agg>();
 
-  if (actual) {
-    for (const p of actual.items) {
+  // Actuals come from the DAY-resolution response, not the period-scoped
+  // hourly one. Picking "Today" used to leave this chart with a single
+  // point, which renders as an empty box.
+  if (daily) {
+    for (const p of daily.items) {
       const day = p.timestamp_utc.slice(0, 10);
-      const row =
-        byDay.get(day) ?? { actualSum: 0, actualN: 0, predSum: 0, predN: 0 };
+      const row = byDay.get(day) ?? blank();
       row.actualSum += p.demand_mw;
       row.actualN += 1;
       byDay.set(day, row);
     }
   }
 
+  // Keep only the trailing window so the line stays legible; a 400-day
+  // series squeezed into this card is an unreadable smear.
+  const actualDays = Array.from(byDay.keys()).sort();
+  const kept = new Set(actualDays.slice(-windowDays));
+  for (const day of actualDays) {
+    if (!kept.has(day)) byDay.delete(day);
+  }
+
+  // The forecast tail extends past the last observed day, so add its
+  // days even though they have no actual.
   if (forecast) {
     for (const f of forecast.forecast ?? []) {
       const day = f.timestamp_utc.slice(0, 10);
-      const row =
-        byDay.get(day) ?? { actualSum: 0, actualN: 0, predSum: 0, predN: 0 };
+      const row = byDay.get(day) ?? blank();
       row.predSum += f.predicted_demand_mw;
       row.predN += 1;
       byDay.set(day, row);

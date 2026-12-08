@@ -73,6 +73,11 @@ class ForecastSummary(BaseModel):
     model_version: str
     created_at: datetime
     first_timestamp_utc: datetime | None = None
+    # Who ran it. Populated for admins so the Reports page can group by
+    # customer; left None for a normal user, whose list is already
+    # scoped to their own runs.
+    user_id: str | None = None
+    user_email: str | None = None
 
 
 class ForecastListResponse(BaseModel):

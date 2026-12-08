@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 
 import { useAuth } from "@/components/auth/auth-provider";
 import { UserMenu } from "@/components/auth/user-menu";
+import { BRAND_NAME } from "@/components/layout/brand";
 import { cn } from "@/lib/utils";
 
 const BASE_NAV = [
@@ -29,7 +30,7 @@ export function Topbar() {
     <header className="border-b border-[color:var(--color-neutral-200)] dark:border-[color:var(--color-neutral-800)]">
       <div className="mx-auto max-w-6xl flex items-center justify-between px-6 py-3">
         <Link href="/dashboard" className="font-semibold">
-          Electricity Forecasting
+          {BRAND_NAME}
         </Link>
         <nav className="flex items-center gap-1 sm:gap-2 flex-wrap">
           {nav.map((item) => {

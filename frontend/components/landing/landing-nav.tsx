@@ -3,13 +3,14 @@
 import Link from "next/link";
 
 import { mailtoHref } from "./contact-info";
+import { BRAND_NAME } from "@/components/layout/brand";
 
 export function LandingNav() {
   return (
     <div className="fixed top-0 inset-x-0 z-40 backdrop-blur-md bg-[color:light-dark(rgba(255,255,255,0.65),rgba(10,10,10,0.55))] border-b border-[color:var(--color-neutral-200)] dark:border-[color:var(--color-neutral-800)]">
       <nav className="mx-auto max-w-7xl flex items-center justify-between px-6 py-3">
         <Link href="/" className="font-semibold tracking-tight">
-          Electricity Forecasting
+          {BRAND_NAME}
         </Link>
         <div className="flex items-center gap-2 sm:gap-4 text-sm">
           <Link

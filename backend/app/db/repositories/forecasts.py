@@ -80,25 +80,32 @@ async def list_recent(
     user_id: str | None = None,
     limit: int = 20,
 ) -> list[dict]:
-    """Newest forecasts first. Filters by region / user_id when provided."""
+    """Newest forecasts first. Filters by region / user_id when provided.
+
+    Joins the owning user so an admin listing can show who ran each
+    forecast without a second round-trip per row.
+    """
     conditions: list[str] = []
     args: list[Any] = []
     if region is not None:
         args.append(region)
-        conditions.append(f"region = ${len(args)}")
+        conditions.append(f"f.region = ${len(args)}")
     if user_id is not None:
         args.append(user_id)
-        conditions.append(f"user_id = ${len(args)}::uuid")
+        conditions.append(f"f.user_id = ${len(args)}::uuid")
 
     where = ("WHERE " + " AND ".join(conditions)) if conditions else ""
     args.append(limit)
     limit_param = f"${len(args)}"
 
     sql = f"""
-        SELECT {_META_COLUMNS}
-          FROM forecasts
+        SELECT f.id, f.user_id, f.region, f.horizon_hours,
+               f.model_version, f.first_timestamp_utc, f.created_at,
+               u.email AS user_email
+          FROM forecasts f
+          LEFT JOIN users u ON u.id = f.user_id
         {where}
-         ORDER BY created_at DESC
+         ORDER BY f.created_at DESC
          LIMIT {limit_param}
     """
 
@@ -118,6 +125,8 @@ async def list_recent(
                 "model_version": r["model_version"] or "",
                 "created_at": r["created_at"],
                 "first_timestamp_utc": r["first_timestamp_utc"],
+                "user_id": str(r["user_id"]) if r["user_id"] else None,
+                "user_email": r["user_email"],
             }
         )
     return out
@@ -192,8 +201,17 @@ async def group_by_region(pool: Any) -> list[dict]:
 
 
 async def group_by_day(pool: Any, days: int = 14) -> list[dict]:
-    """Return [{day: 'YYYY-MM-DD', count: n}, ...] for the last `days` days."""
-    start = datetime.now(timezone.utc) - timedelta(days=days)
+    """Return [{day: 'YYYY-MM-DD', count: n}, ...] for the last `days` days.
+
+    Every day in the window is present, including days with no runs. A
+    chart fed only the non-empty days renders a single dot (or nothing)
+    when activity is sparse; a zero-filled series draws a proper line
+    and makes the gaps readable.
+    """
+    now = datetime.now(timezone.utc)
+    start = now - timedelta(days=days - 1)
+    start_day = start.replace(hour=0, minute=0, second=0, microsecond=0)
+
     async with pool.acquire() as conn:
         rows = await conn.fetch(
             """
@@ -205,9 +223,15 @@ async def group_by_day(pool: Any, days: int = 14) -> list[dict]:
              GROUP BY day
              ORDER BY day ASC
             """,
-            start,
+            start_day,
         )
-    return [{"day": r["day"], "count": int(r["count"])} for r in rows]
+
+    counts = {r["day"]: int(r["count"]) for r in rows}
+    out: list[dict] = []
+    for i in range(days):
+        day = (start_day + timedelta(days=i)).strftime("%Y-%m-%d")
+        out.append({"day": day, "count": counts.get(day, 0)})
+    return out
 
 
 async def list_recent_events(pool: Any, limit: int = 15) -> list[dict]:

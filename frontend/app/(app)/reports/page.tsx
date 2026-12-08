@@ -1,11 +1,18 @@
 "use client";
 
 import * as React from "react";
-import { Download, FileSpreadsheet, FileText, RefreshCw } from "lucide-react";
+import {
+  Download,
+  FileSpreadsheet,
+  FileText,
+  RefreshCw,
+  Users,
+} from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { toast } from "@/components/ui/toast";
+import { useAuth } from "@/components/auth/auth-provider";
 
 import {
   ApiError,
@@ -21,8 +28,12 @@ import type {
 } from "@/lib/types";
 
 export default function ReportsPage() {
+  const { user } = useAuth();
+  const isAdmin = user?.role === "admin";
+
   const [regions, setRegions] = React.useState<Region[]>([]);
   const [regionFilter, setRegionFilter] = React.useState<string>("all");
+  const [customerFilter, setCustomerFilter] = React.useState<string>("all");
   const [rows, setRows] = React.useState<ForecastSummary[] | null>(null);
   const [loading, setLoading] = React.useState<boolean>(true);
   const [error, setError] = React.useState<string | null>(null);
@@ -62,6 +73,35 @@ export default function ReportsPage() {
   React.useEffect(() => {
     void load();
   }, [load]);
+
+  // Per-customer rollup. Only meaningful for admins, whose listing spans
+  // every user; a normal user's list is already just their own runs.
+  const customers = React.useMemo(() => {
+    if (!rows) return [];
+    const byEmail = new Map<
+      string,
+      { email: string; count: number; regions: Set<string>; last: string }
+    >();
+    for (const r of rows) {
+      const email = r.user_email ?? "unattributed";
+      const entry =
+        byEmail.get(email) ??
+        { email, count: 0, regions: new Set<string>(), last: r.created_at };
+      entry.count += 1;
+      if (r.region) entry.regions.add(r.region);
+      if (r.created_at > entry.last) entry.last = r.created_at;
+      byEmail.set(email, entry);
+    }
+    return Array.from(byEmail.values()).sort((a, b) => b.count - a.count);
+  }, [rows]);
+
+  const visibleRows = React.useMemo(() => {
+    if (!rows) return rows;
+    if (customerFilter === "all") return rows;
+    return rows.filter(
+      (r) => (r.user_email ?? "unattributed") === customerFilter,
+    );
+  }, [rows, customerFilter]);
 
   async function downloadReport(row: ForecastSummary, fmt: "xlsx" | "csv") {
     setDownloadingId(`${row.id}:${fmt}`);
@@ -103,10 +143,69 @@ export default function ReportsPage() {
 
   return (
     <div className="space-y-6">
+      {/* Admin-only: who has been running forecasts. */}
+      {isAdmin && !loading && !error && customers.length > 0 && (
+        <section className="bg-white dark:bg-[color:var(--color-neutral-900)] rounded-lg border border-[color:var(--color-neutral-200)] dark:border-[color:var(--color-neutral-800)] p-6">
+          <div className="flex items-center gap-2">
+            <Users className="h-4 w-4 text-[color:var(--color-success-500)]" />
+            <h2 className="text-lg font-semibold">Forecasts by customer</h2>
+          </div>
+          <p className="mt-1 text-sm text-[color:var(--color-neutral-600)] dark:text-[color:var(--color-neutral-400)]">
+            Every run below is attributed to the account that triggered it.
+            Click a card to filter the table.
+          </p>
+          <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {customers.map((c) => {
+              const active = customerFilter === c.email;
+              return (
+                <button
+                  key={c.email}
+                  onClick={() =>
+                    setCustomerFilter(active ? "all" : c.email)
+                  }
+                  className={
+                    active
+                      ? "text-left rounded-md border-2 border-[color:var(--color-success-500)] bg-[color:var(--color-success-500)]/5 p-4"
+                      : "text-left rounded-md border border-[color:var(--color-neutral-200)] dark:border-[color:var(--color-neutral-800)] p-4 hover:border-[color:var(--color-success-500)]/50"
+                  }
+                >
+                  <p className="truncate font-medium" title={c.email}>
+                    {c.email}
+                  </p>
+                  <p className="mt-2 text-2xl font-bold leading-none">
+                    {c.count}
+                    <span className="ml-1.5 text-sm font-medium text-[color:var(--color-neutral-500)]">
+                      {c.count === 1 ? "forecast" : "forecasts"}
+                    </span>
+                  </p>
+                  <p className="mt-2 text-xs text-[color:var(--color-neutral-500)]">
+                    {Array.from(c.regions).join(", ") || "no region"}
+                  </p>
+                  <p className="mt-1 text-xs text-[color:var(--color-neutral-500)]">
+                    last {fmt(c.last)}
+                  </p>
+                </button>
+              );
+            })}
+          </div>
+          {customerFilter !== "all" && (
+            <Button
+              variant="outline"
+              className="mt-4 h-8 text-xs"
+              onClick={() => setCustomerFilter("all")}
+            >
+              Clear customer filter
+            </Button>
+          )}
+        </section>
+      )}
+
       <section className="bg-white dark:bg-[color:var(--color-neutral-900)] rounded-lg border border-[color:var(--color-neutral-200)] dark:border-[color:var(--color-neutral-800)] p-6">
         <div className="flex items-start justify-between gap-4 flex-wrap">
           <div>
-            <h2 className="text-lg font-semibold">Saved forecasts</h2>
+            <h2 className="text-lg font-semibold">
+              {isAdmin ? "All saved forecasts" : "Saved forecasts"}
+            </h2>
             <p className="mt-1 text-sm text-[color:var(--color-neutral-600)] dark:text-[color:var(--color-neutral-400)]">
               Every run of <code>/forecast</code> is stored. Download any
               past run as an Excel workbook (.xlsx) or CSV - one row per
@@ -160,15 +259,16 @@ export default function ReportsPage() {
             </Alert>
           )}
 
-          {!loading && !error && (rows === null || rows.length === 0) && (
+          {!loading && !error && (visibleRows === null || visibleRows.length === 0) && (
             <EmptyState />
           )}
 
-          {!loading && !error && rows && rows.length > 0 && (
+          {!loading && !error && visibleRows && visibleRows.length > 0 && (
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead>
                   <tr className="text-left text-xs uppercase tracking-wide text-[color:var(--color-neutral-500)] border-b border-[color:var(--color-neutral-200)] dark:border-[color:var(--color-neutral-800)]">
+                    {isAdmin && <th className="py-2 pr-4">Customer</th>}
                     <th className="py-2 pr-4">Region</th>
                     <th className="py-2 pr-4">Run at</th>
                     <th className="py-2 pr-4">Horizon</th>
@@ -178,11 +278,30 @@ export default function ReportsPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {rows.map((row) => (
+                  {visibleRows.map((row) => (
                     <tr
                       key={row.id}
                       className="border-b border-[color:var(--color-neutral-100)] dark:border-[color:var(--color-neutral-800)] last:border-0"
                     >
+                      {isAdmin && (
+                        <td className="py-3 pr-4">
+                          <div className="flex items-center gap-2">
+                            <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[color:var(--color-neutral-200)] text-xs font-semibold text-[color:var(--color-neutral-700)] dark:bg-[color:var(--color-neutral-800)] dark:text-[color:var(--color-neutral-200)]">
+                              {(row.user_email ?? "?").charAt(0).toLowerCase()}
+                            </span>
+                            <span
+                              className="max-w-[180px] truncate"
+                              title={row.user_email ?? "unattributed"}
+                            >
+                              {row.user_email ?? (
+                                <span className="text-[color:var(--color-neutral-500)] italic">
+                                  unattributed
+                                </span>
+                              )}
+                            </span>
+                          </div>
+                        </td>
+                      )}
                       <td className="py-3 pr-4 font-medium capitalize">
                         {row.region}
                       </td>
