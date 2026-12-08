@@ -196,7 +196,7 @@ async def generate_forecast(
         try:
             db = get_db()
             forecast_id = await forecasts_repo.save(
-                db=db,
+                db,
                 user_id=user_id,
                 region=response.region,
                 horizon_hours=response.horizon_hours,
@@ -204,8 +204,15 @@ async def generate_forecast(
                 forecast_payload=response.model_dump(),
             )
             response.forecast_id = forecast_id
-        except Exception as exc:
-            logger.warning("failed to save forecast to mongo: %s", exc)
+        except Exception:
+            # Loud on purpose: a silent warning here hid a TypeError for a
+            # whole release, so every forecast ran but none persisted and
+            # the Reports page stayed empty with no clue why.
+            logger.exception(
+                "failed to persist forecast run (region=%s, user=%s)",
+                response.region,
+                user_id,
+            )
 
     return response
 
