@@ -38,8 +38,10 @@ Start-Process -FilePath "powershell.exe" -ArgumentList @(
 ) -WorkingDirectory $Root | Out-Null
 
 # --- frontend ---
-# Writes a *local* .env.local pointing at the local backend. Does not
-# touch frontend\.env.local on disk (Vercel reads a separate one in prod).
+# Production build, not `npm run dev`. Dev mode compiles each route the
+# first time it is visited, which adds 3-10 s of dead air per page and
+# makes a live demo look broken. `next build` once up front, then every
+# page is served instantly.
 $FrontendCmd = @"
 Write-Host "==== FRONTEND (local demo) ====" -ForegroundColor Cyan
 Write-Host "URL  http://127.0.0.1:3000" -ForegroundColor Gray
@@ -48,7 +50,17 @@ Write-Host ""
 Set-Location '$(Join-Path $Root 'frontend')'
 `$env:NEXT_PUBLIC_API_URL = 'http://127.0.0.1:8000/api/v1'
 `$env:PATH = 'C:\Program Files\nodejs;' + `$env:PATH
-npm run dev
+Write-Host "Building production bundle (about 60-90 seconds, one time)..." -ForegroundColor Yellow
+npm run build
+if (`$LASTEXITCODE -ne 0) {
+    Write-Host "BUILD FAILED - falling back to dev mode (slower first page load)." -ForegroundColor Red
+    npm run dev
+} else {
+    Write-Host ""
+    Write-Host "Build done. Serving production bundle - pages load instantly." -ForegroundColor Green
+    Write-Host ""
+    npm run start -- --hostname 127.0.0.1 --port 3000
+}
 "@
 
 Start-Process -FilePath "powershell.exe" -ArgumentList @(

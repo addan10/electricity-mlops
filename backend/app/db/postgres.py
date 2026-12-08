@@ -50,7 +50,11 @@ async def connect() -> bool:
     try:
         pool = await asyncpg.create_pool(
             dsn=settings.DATABASE_URL,
-            min_size=1,
+            # Pre-open a handful of connections at startup. Opening one
+            # lazily costs a TLS handshake to the database region
+            # (~200-400 ms from here), which serialises the concurrent
+            # queries in admin analytics on their first run.
+            min_size=5,
             max_size=10,
             # Supabase sits behind pgbouncer in transaction mode on the
             # pooled port (6543). Disable server-side prepared-statement
