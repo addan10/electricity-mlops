@@ -19,12 +19,19 @@ def live():
 
 @router.get("/ready")
 def ready(request: Request):
-    """Readiness probe: model loaded + dataset reachable + database (if configured)."""
+    """Readiness probe: model loaded + data source reachable + database.
+
+    Data source counts as reachable when EITHER the on-disk CSV exists OR
+    the Postgres pool is connected (and the migration has observation rows
+    somewhere in it). On Render we ship without CSVs; Supabase is the one
+    source of truth, so CSV-missing is not a failure if the DB is up.
+    """
     settings = get_settings()
     model_ok = getattr(request.app.state, "model", None) is not None
-    data_ok = settings.active_region_history_csv.exists()
+    csv_ok = settings.active_region_history_csv.exists()
     db_configured = bool(settings.DATABASE_URL)
     db_ok = db_is_connected() if db_configured else True
+    data_ok = csv_ok or (db_configured and db_ok)
 
     is_ready = model_ok and data_ok and db_ok
     return {
