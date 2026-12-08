@@ -42,6 +42,12 @@ models/**/*.bin
 models/**/*.pth
 models/**/.cache/
 
+# Ship the fine-tuned weights so Render can run /forecast without a
+# download hook. The file is ~5 MB which is well under GitHub's 100 MB
+# per-file limit; the base ttm-r3 weights stay excluded because they can
+# be pulled from HuggingFace on demand.
+!models/granite-electricity-finetuned/model.safetensors
+
 # ----- Build / coverage -----
 build/
 dist/
