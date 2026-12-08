@@ -7,6 +7,7 @@ Safety rules:
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from datetime import datetime, timedelta, timezone
 
@@ -185,24 +186,39 @@ async def build_analytics() -> AdminAnalyticsResponse:
     day_ago = now - timedelta(hours=24)
     week_ago = now - timedelta(days=7)
 
-    users_total = await users_repo.count_all(db)
-    users_active = await users_repo.count_by_status(db, "active")
-    admins = await users_repo.count_by_role(db, "admin")
-    sessions_active = await sessions_repo.count_active(db)
-
-    f_total = await forecasts_repo.count_total(db)
-    f_day = await forecasts_repo.count_since(db, day_ago)
-    f_week = await forecasts_repo.count_since(db, week_ago)
-
-    by_region = await forecasts_repo.group_by_region(db)
-    by_day = await forecasts_repo.group_by_day(db, days=14)
-    by_status = await users_repo.group_by_status(db)
-
-    # Recent events: newest 15 forecast runs, enriched with the user
-    # email so admins can see at a glance who is driving load.
-    recent_docs = await forecasts_repo.list_recent_events(db, limit=15)
-    # Per-customer rollup for the "Customer activity" panel.
-    activity_rows = await forecasts_repo.group_by_user(db, limit=20)
+    # These twelve queries are independent, so issue them concurrently.
+    # Run sequentially they cost twelve round-trips to the database
+    # region (~4s from here); gathered they cost roughly one.
+    (
+        users_total,
+        users_active,
+        admins,
+        sessions_active,
+        f_total,
+        f_day,
+        f_week,
+        by_region,
+        by_day,
+        by_status,
+        # Recent events: newest 15 forecast runs, enriched below with the
+        # user email so admins can see who is driving load.
+        recent_docs,
+        # Per-customer rollup for the "Customer activity" panel.
+        activity_rows,
+    ) = await asyncio.gather(
+        users_repo.count_all(db),
+        users_repo.count_by_status(db, "active"),
+        users_repo.count_by_role(db, "admin"),
+        sessions_repo.count_active(db),
+        forecasts_repo.count_total(db),
+        forecasts_repo.count_since(db, day_ago),
+        forecasts_repo.count_since(db, week_ago),
+        forecasts_repo.group_by_region(db),
+        forecasts_repo.group_by_day(db, days=14),
+        users_repo.group_by_status(db),
+        forecasts_repo.list_recent_events(db, limit=15),
+        forecasts_repo.group_by_user(db, limit=20),
+    )
 
     # Build one id -> email map large enough to cover both the recent
     # events list and the activity rollup.

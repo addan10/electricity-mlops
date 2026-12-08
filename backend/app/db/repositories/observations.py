@@ -130,6 +130,92 @@ async def list_by_region(
     return [dict(r) for r in rows]
 
 
+async def list_recent_by_region(
+    pool: Any,
+    region: str,
+    *,
+    limit: int,
+    start: datetime | None = None,
+    end: datetime | None = None,
+) -> list[dict]:
+    """Newest `limit` hourly rows for a region, returned oldest-first.
+
+    The ORDER BY ... DESC LIMIT n runs server-side so we transfer only the
+    rows we need. list_by_region() streams the whole region (50k+ rows for
+    a 6-year series), which is several seconds over a cross-region link.
+    """
+    conditions = ["region = $1"]
+    args: list[Any] = [region]
+    if start is not None:
+        args.append(start)
+        conditions.append(f"timestamp_utc >= ${len(args)}")
+    if end is not None:
+        args.append(end)
+        conditions.append(f"timestamp_utc <= ${len(args)}")
+    args.append(limit)
+
+    sql = f"""
+        SELECT region, timestamp_utc, demand_mw,
+               t2m, t2mdew, t2mwet, qv2m, rh2m, prectotcorr
+          FROM observations
+         WHERE {' AND '.join(conditions)}
+         ORDER BY timestamp_utc DESC
+         LIMIT ${len(args)}
+    """
+    async with pool.acquire() as conn:
+        rows = await conn.fetch(sql, *args)
+    # Reverse so callers still get chronological order.
+    return [dict(r) for r in reversed(rows)]
+
+
+async def aggregate_daily_by_region(
+    pool: Any,
+    region: str,
+    *,
+    limit: int,
+    start: datetime | None = None,
+    end: datetime | None = None,
+) -> list[dict]:
+    """Newest `limit` day-mean rows for a region, oldest-first.
+
+    Averaging in SQL keeps a 400-day window at 400 rows on the wire
+    instead of ~9,600 hourly rows.
+    """
+    conditions = ["region = $1"]
+    args: list[Any] = [region]
+    if start is not None:
+        args.append(start)
+        conditions.append(f"timestamp_utc >= ${len(args)}")
+    if end is not None:
+        args.append(end)
+        conditions.append(f"timestamp_utc <= ${len(args)}")
+    args.append(limit)
+
+    sql = f"""
+        SELECT day AS timestamp_utc, demand_mw,
+               t2m, t2mdew, t2mwet, qv2m, rh2m, prectotcorr
+          FROM (
+            SELECT date_trunc('day', timestamp_utc) AS day,
+                   AVG(demand_mw)::float8   AS demand_mw,
+                   AVG(t2m)::float8         AS t2m,
+                   AVG(t2mdew)::float8      AS t2mdew,
+                   AVG(t2mwet)::float8      AS t2mwet,
+                   AVG(qv2m)::float8        AS qv2m,
+                   AVG(rh2m)::float8        AS rh2m,
+                   AVG(prectotcorr)::float8 AS prectotcorr
+              FROM observations
+             WHERE {' AND '.join(conditions)}
+             GROUP BY day
+             ORDER BY day DESC
+             LIMIT ${len(args)}
+          ) recent
+         ORDER BY timestamp_utc ASC
+    """
+    async with pool.acquire() as conn:
+        rows = await conn.fetch(sql, *args)
+    return [dict(r) for r in rows]
+
+
 async def ensure_indexes(pool: Any) -> None:
     """No-op; the composite PK (region, timestamp_utc) lives in
     001_initial_schema.sql."""

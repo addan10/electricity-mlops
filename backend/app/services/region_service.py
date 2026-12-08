@@ -153,24 +153,30 @@ async def get_region_history(
     from backend.app.db.postgres import get_db, is_connected
     from backend.app.db.repositories import observations as observations_repo
 
+    db_rows_are_daily = False
+
     if is_connected():
         try:
             db = get_db()
-            rows = await observations_repo.list_by_region(
-                db,
-                _db_region_key(region_id),
-                start=start,
-                end=end,
-                # Pull enough rows to support both resolutions cleanly: for
-                # day-level we still need the hourly rows to resample.
-                limit=None,
-            )
+            key = _db_region_key(region_id)
+            if resolution == "day":
+                # Average in SQL: a 400-day window costs 400 rows on the
+                # wire instead of ~9,600 hourly ones.
+                rows = await observations_repo.aggregate_daily_by_region(
+                    db, key, limit=limit, start=start, end=end
+                )
+                db_rows_are_daily = True
+            else:
+                rows = await observations_repo.list_recent_by_region(
+                    db, key, limit=limit, start=start, end=end
+                )
             if rows:
                 df = _rows_to_cleaned_df(rows)
         except Exception:
             # Defensive: if the DB round-trip fails we still try CSV below
             # instead of 503-ing the client.
             df = None
+            db_rows_are_daily = False
 
     # ---- Data source 2: CSV fallback ----
     if df is None or df.empty:
@@ -187,7 +193,8 @@ async def get_region_history(
     if end is not None:
         df = df[df[TIMESTAMP_COLUMN] <= end]
 
-    if resolution == "day":
+    # Skip the pandas resample when Postgres already averaged per day.
+    if resolution == "day" and not db_rows_are_daily:
         feature_in_df = [c for c in FEATURE_COLUMNS if c in df.columns]
         df = (
             df.set_index(TIMESTAMP_COLUMN)[feature_in_df]
